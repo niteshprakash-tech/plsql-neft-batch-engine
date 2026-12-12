@@ -1,0 +1,15 @@
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Oracle client artefacts
+*.log
+*.lst
+sqlnet.ora
+tnsnames.ora
+wallet/
+
+# Local env
+.env

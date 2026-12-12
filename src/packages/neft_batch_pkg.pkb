@@ -5,6 +5,7 @@ CREATE OR REPLACE PACKAGE BODY neft_batch_pkg AS
 
     TYPE t_txn_ids IS TABLE OF neft_txn.txn_id%TYPE;
     TYPE t_amounts IS TABLE OF neft_txn.amount%TYPE;
+    TYPE t_seqs    IS TABLE OF neft_batch_item.item_seq%TYPE;
 
     -- ------------------------------------------------------------------
     FUNCTION window_for (p_ts IN TIMESTAMP) RETURN PLS_INTEGER IS
@@ -37,6 +38,8 @@ CREATE OR REPLACE PACKAGE BODY neft_batch_pkg AS
         l_batch_id neft_batch.batch_id%TYPE;
         l_ids      t_txn_ids;
         l_amounts  t_amounts;
+        l_seqs     t_seqs := t_seqs();
+        l_count    PLS_INTEGER;
         l_total    NUMBER := 0;
         l_existing PLS_INTEGER;
     BEGIN
@@ -76,23 +79,28 @@ CREATE OR REPLACE PACKAGE BODY neft_batch_pkg AS
                     || ' window ' || p_window_no);
         END;
 
-        FORALL i IN 1 .. l_ids.COUNT
-            INSERT INTO neft_batch_item (batch_id, item_seq, txn_id, amount)
-            VALUES (l_batch_id, i, l_ids(i), l_amounts(i));
-
-        FORALL i IN 1 .. l_ids.COUNT
-            UPDATE neft_txn SET status = 'BATCHED' WHERE txn_id = l_ids(i);
-
-        FOR i IN 1 .. l_amounts.COUNT LOOP
-            l_total := l_total + l_amounts(i);
+        -- item_seq follows arrival order; FORALL cannot use its index as a value,
+        -- so the sequence numbers go in their own collection.
+        l_count := l_ids.COUNT;
+        l_seqs.EXTEND(l_count);
+        FOR i IN 1 .. l_count LOOP
+            l_seqs(i) := i;
+            l_total   := l_total + l_amounts(i);
         END LOOP;
 
+        FORALL i IN 1 .. l_count
+            INSERT INTO neft_batch_item (batch_id, item_seq, txn_id, amount)
+            VALUES (l_batch_id, l_seqs(i), l_ids(i), l_amounts(i));
+
+        FORALL i IN 1 .. l_count
+            UPDATE neft_txn SET status = 'BATCHED' WHERE txn_id = l_ids(i);
+
         UPDATE neft_batch
-           SET item_count = l_ids.COUNT, total_amount = l_total
+           SET item_count = l_count, total_amount = l_total
          WHERE batch_id = l_batch_id;
 
         neft_audit_pkg.log_event('BATCH', l_batch_id, 'BUILD', NULL, 'BUILT',
-            l_ids.COUNT || ' items, total ' || TO_CHAR(l_total, 'FM999999999999990.00'));
+            l_count || ' items, total ' || TO_CHAR(l_total, 'FM999999999999990.00'));
 
         RETURN l_batch_id;
     END build_batch;

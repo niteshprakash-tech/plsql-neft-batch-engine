@@ -2,7 +2,7 @@
 
 Target completion: 2026-12-13
 
-- [ ] Schema: NEFT transactions, batches, batch items, audit log, sequences, install script
+- [ ] Schema: NEFT transactions, batches, batch items, audit log (identity keys), install script
 - [ ] Audit logger package (autonomous transaction) and shared exceptions package
 - [ ] Batch build: group pending transactions into a batch per settlement window
 - [ ] Settle batch and return individual credits with reason codes

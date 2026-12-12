@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    services:
+      oracle:
+        image: gvenzl/oracle-free:23-slim-faststart
+        env:
+          ORACLE_PASSWORD: ci_sys_pw
+          APP_USER: neft
+          APP_USER_PASSWORD: neft_pw
+        ports:
+          - 1521:1521
+        options: >-
+          --health-cmd healthcheck.sh
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy sources into the database container
+        run: docker cp . ${{ job.services.oracle.id }}:/tmp/neft
+
+      - name: Install schema
+        run: |
+          docker exec -w /tmp/neft/src ${{ job.services.oracle.id }} \
+            sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 @install.sql
+
+      - name: Check install
+        run: |
+          docker exec -w /tmp/neft ${{ job.services.oracle.id }} \
+            sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 @scripts/check_install.sql

@@ -36,3 +36,8 @@ jobs:
         run: |
           docker exec -w /tmp/neft ${{ job.services.oracle.id }} \
             sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 @scripts/check_install.sql
+
+      - name: Smoke test (build, settle, return, guards, audit)
+        run: |
+          docker exec -w /tmp/neft ${{ job.services.oracle.id }} \
+            sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 @scripts/smoke_test.sql

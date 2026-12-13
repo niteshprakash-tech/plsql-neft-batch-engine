@@ -21,8 +21,22 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 30
+    env:
+      UTPLSQL_VERSION: v3.1.14
     steps:
       - uses: actions/checkout@v4
+
+      - name: Download utPLSQL
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/utPLSQL.zip" \
+            "https://github.com/utPLSQL/utPLSQL/releases/download/${UTPLSQL_VERSION}/utPLSQL.zip"
+          unzip -q "$RUNNER_TEMP/utPLSQL.zip" -d "$RUNNER_TEMP"
+          docker cp "$RUNNER_TEMP/utPLSQL" ${{ job.services.oracle.id }}:/tmp/utPLSQL
+
+      - name: Install utPLSQL (as SYSDBA, headless)
+        run: |
+          docker exec -w /tmp/utPLSQL/source ${{ job.services.oracle.id }} \
+            sqlplus -S -L "sys/ci_sys_pw@//localhost/FREEPDB1 as sysdba" @install_headless.sql
 
       - name: Copy sources into the database container
         run: docker cp . ${{ job.services.oracle.id }}:/tmp/neft
@@ -41,3 +55,20 @@ jobs:
         run: |
           docker exec -w /tmp/neft ${{ job.services.oracle.id }} \
             sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 @scripts/smoke_test.sql
+
+      - name: Install utPLSQL test packages
+        run: |
+          docker exec -w /tmp/neft/tests ${{ job.services.oracle.id }} \
+            sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 @install_tests.sql
+
+      - name: Run utPLSQL tests
+        run: |
+          docker exec -w /tmp/neft/tests ${{ job.services.oracle.id }} \
+            sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 @run_tests.sql | tee ut-results.txt
+          # ut.run prints a summary like "23 tests, 0 failed, 0 errored, 0 disabled, 0 warning(s)"
+          grep -Eq '^[1-9][0-9]* tests, 0 failed, 0 errored' ut-results.txt
+
+      - name: Demo run
+        run: |
+          docker exec -w /tmp/neft ${{ job.services.oracle.id }} \
+            sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 @scripts/demo.sql

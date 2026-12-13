@@ -32,11 +32,17 @@ jobs:
             "https://github.com/utPLSQL/utPLSQL/releases/download/${UTPLSQL_VERSION}/utPLSQL.zip"
           unzip -q "$RUNNER_TEMP/utPLSQL.zip" -d "$RUNNER_TEMP"
           docker cp "$RUNNER_TEMP/utPLSQL" ${{ job.services.oracle.id }}:/tmp/utPLSQL
+          # the installer writes temp files next to its scripts; docker cp leaves them root-owned
+          docker exec -u 0 ${{ job.services.oracle.id }} chmod -R a+rwX /tmp/utPLSQL
 
       - name: Install utPLSQL (as SYSDBA, headless)
         run: |
           docker exec -w /tmp/utPLSQL/source ${{ job.services.oracle.id }} \
             sqlplus -S -L "sys/ci_sys_pw@//localhost/FREEPDB1 as sysdba" @install_headless.sql
+          # fail here, not later, if the public synonyms were not created
+          echo "SELECT 'utPLSQL ' || ut.version() FROM dual;" | docker exec -i ${{ job.services.oracle.id }} \
+            sqlplus -S -L neft/neft_pw@//localhost/FREEPDB1 | tee ut-version.txt
+          grep -q '^utPLSQL v3' ut-version.txt
 
       - name: Copy sources into the database container
         run: docker cp . ${{ job.services.oracle.id }}:/tmp/neft

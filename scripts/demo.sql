@@ -5,7 +5,7 @@
 -- Usage: sqlplus -S user/pw@db @scripts/demo.sql   (needs src/install.sql first)
 -- All data is synthetic; nothing is left behind except audit rows.
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
-SET SERVEROUTPUT ON SIZE UNLIMITED FEEDBACK OFF LINESIZE 200
+SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED FEEDBACK OFF LINESIZE 200 TAB OFF
 DECLARE
     c_day    CONSTANT DATE := DATE '2026-01-05';
     l_b21    neft_batch.batch_id%TYPE;

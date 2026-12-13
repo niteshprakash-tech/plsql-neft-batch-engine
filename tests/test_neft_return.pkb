@@ -56,7 +56,7 @@ CREATE OR REPLACE PACKAGE BODY test_neft_return AS
         UPDATE neft_txn SET updated_at = TIMESTAMP '2000-01-01 00:00:00' WHERE utr = c_utr;
         SELECT updated_at INTO l_stamp FROM neft_txn WHERE utr = c_utr;
 
-        ut.expect(l_stamp).to_be_greater_than(SYSTIMESTAMP - INTERVAL '1' MINUTE);
+        ut.expect(l_stamp).to_be_greater_than(CAST(SYSTIMESTAMP - INTERVAL '1' MINUTE AS TIMESTAMP));
     END trigger_stamps_updated_at;
 
 END test_neft_return;
